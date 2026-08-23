@@ -1,0 +1,243 @@
+-- Place this LocalScript inside your ScreenGui or executor environment
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Webhook URL provided
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1541151246478741715/c0k1O-4F0PDDJ_2deFIoBdWmziwOsY_vKXbhhKySfePu17txzc2k2FgbxNxTPf-KcY2h"
+
+-- Reference the RemoteEvents
+local eggsServiceEvent = ReplicatedStorage:WaitForChild("Library")
+	:WaitForChild("Knit")
+	:WaitForChild("Services")
+	:WaitForChild("EggsService")
+	:WaitForChild("RE")
+	:WaitForChild("HatchEgg")
+
+local throwServiceEvent = ReplicatedStorage:WaitForChild("Library")
+	:WaitForChild("Knit")
+	:WaitForChild("Services")
+	:WaitForChild("ThrowService")
+	:WaitForChild("RE")
+	:WaitForChild("Throw")
+
+-- Function to send rich embeds to Discord with rarity-based coloring
+local function sendWebhookLog(title, description, rarityTier)
+	local colorCode = 3447003 -- Default Blue
+	local lowerRarity = string.lower(tostring(rarityTier))
+	
+	if string.find(lowerRarity, "secret") or string.find(lowerRarity, "godly") then
+		colorCode = 16711680
+	elseif string.find(lowerRarity, "mythic") then
+		colorCode = 10181046
+	elseif string.find(lowerRarity, "legendary") then
+		colorCode = 16776960
+	elseif string.find(lowerRarity, "epic") then
+		colorCode = 8388736
+	elseif string.find(lowerRarity, "rare") then
+		colorCode = 3447003
+	elseif string.find(lowerRarity, "uncommon") then
+		colorCode = 65280
+	elseif string.find(lowerRarity, "common") then
+		colorCode = 9807270
+	end
+
+	local data = {
+		["embeds"] = {{
+			["title"] = title,
+			["description"] = description,
+			["color"] = colorCode,
+			["footer"] = {
+				["text"] = "Player: " .. player.Name .. " | Automated Logger"
+			},
+			["timestamp"] = DateTime.now():ToIsoDate()
+		}}
+	}
+
+	local body = HttpService:JSONEncode(data)
+	local headers = { ["Content-Type"] = "application/json" }
+	local req = (syn and syn.request) or (http and http.request) or http_request or request
+	
+	if req then
+		pcall(function()
+			req({
+				Url = WEBHOOK_URL,
+				Method = "POST",
+				Headers = headers,
+				Body = body
+			})
+		end)
+	end
+end
+
+-- Create GUI Elements
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CobaltControlPanel"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- Main Frame
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 220, 0, 195)
+mainFrame.Position = UDim2.new(0.5, -110, 0.5, -97)
+mainFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 8)
+uiCorner.Parent = mainFrame
+
+-- Title / Drag Bar (Top Header)
+local topBar = Instance.new("TextLabel")
+topBar.Size = UDim2.new(1, 0, 0, 25)
+topBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+topBar.TextColor3 = Color3.fromRGB(200, 200, 200)
+topBar.Text = "Cobalt Panel (Drag Here)"
+topBar.Font = Enum.Font.GothamBold
+topBar.TextSize = 12
+topBar.Parent = mainFrame
+
+local topCorner = Instance.new("UICorner")
+topCorner.CornerRadius = UDim.new(0, 8)
+topCorner.Parent = topBar
+
+-- Single Hatch Button
+local hatchButton = Instance.new("TextButton")
+hatchButton.Size = UDim2.new(0, 180, 0, 35)
+hatchButton.Position = UDim2.new(0.5, -90, 0, 33)
+hatchButton.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+hatchButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+hatchButton.Text = "Hatch 10M Egg (Single)"
+hatchButton.Font = Enum.Font.GothamBold
+hatchButton.TextSize = 13
+hatchButton.Parent = mainFrame
+
+local hatchCorner = Instance.new("UICorner")
+hatchCorner.CornerRadius = UDim.new(0, 6)
+hatchCorner.Parent = hatchButton
+
+-- Auto Hatch Toggle Button
+local autoHatchButton = Instance.new("TextButton")
+autoHatchButton.Size = UDim2.new(0, 180, 0, 35)
+autoHatchButton.Position = UDim2.new(0.5, -90, 0, 78)
+autoHatchButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+autoHatchButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+autoHatchButton.Text = "Auto Hatch: OFF"
+autoHatchButton.Font = Enum.Font.GothamBold
+autoHatchButton.TextSize = 13
+autoHatchButton.Parent = mainFrame
+
+local autoCorner = Instance.new("UICorner")
+autoCorner.CornerRadius = UDim.new(0, 6)
+autoCorner.Parent = autoHatchButton
+
+-- Throw Button
+local throwButton = Instance.new("TextButton")
+throwButton.Size = UDim2.new(0, 180, 0, 35)
+throwButton.Position = UDim2.new(0.5, -90, 0, 135)
+throwButton.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+throwButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+throwButton.Text = "Trigger Throw"
+throwButton.Font = Enum.Font.GothamBold
+throwButton.TextSize = 13
+throwButton.Parent = mainFrame
+
+local throwCorner = Instance.new("UICorner")
+throwCorner.CornerRadius = UDim.new(0, 6)
+throwCorner.Parent = throwButton
+
+-- Open/Close Floating Toggle Button (On Screen)
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(0, 40, 0, 40)
+toggleButton.Position = UDim2.new(0, 10, 0, 10)
+toggleButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.Text = "UI"
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.TextSize = 14
+toggleButton.Parent = screenGui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(1, 0)
+toggleCorner.Parent = toggleButton
+
+toggleButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = not mainFrame.Visible
+end)
+
+-- Draggable Functionality
+local dragging, dragStart, startPos
+
+topBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		mainFrame.Position = UDim2.new(
+			startPos.X.Scale, 
+			startPos.X.Offset + delta.X, 
+			startPos.Y.Scale, 
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+-- Auto Hatch Logic Loop (Webhook active ONLY here)
+local isAutoHatching = false
+
+autoHatchButton.MouseButton1Click:Connect(function()
+	isAutoHatching = not isAutoHatching
+	if isAutoHatching then
+		autoHatchButton.Text = "Auto Hatch: ON"
+		autoHatchButton.BackgroundColor3 = Color3.fromRGB(60, 180, 80)
+		
+		task.spawn(function()
+			while isAutoHatching do
+				local success, err = pcall(function()
+					eggsServiceEvent:FireServer("10M Egg", "Triple")
+				end)
+				
+				if success then
+					sendWebhookLog("🥚 Auto Hatch Triggered", "**Egg:** 10M Egg\n**Mode:** Triple\n**Status:** Success", "Legendary")
+				end
+				
+				task.wait(0.5)
+			end
+		end)
+	else
+		autoHatchButton.Text = "Auto Hatch: OFF"
+		autoHatchButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+	end
+end)
+
+-- Single Hatch Button Logic (Silent, no webhook)
+hatchButton.MouseButton1Click:Connect(function()
+	pcall(function()
+		eggsServiceEvent:FireServer("10M Egg", "Triple")
+	end)
+end)
+
+-- Throw Button Logic (Silent, no webhook)
+throwButton.MouseButton1Click:Connect(function()
+	pcall(function()
+		throwServiceEvent:FireServer()
+	end)
+end)
